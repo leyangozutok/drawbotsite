@@ -1,0 +1,965 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Drawbot — QG Projet</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Sora:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #0d0f14; --bg2: #13161e; --bg3: #1a1e29; --card: #1e2330;
+  --border: rgba(255,255,255,0.07); --border2: rgba(255,255,255,0.12);
+  --text: #e8eaf0; --muted: #6b7280; --dim: #3a3f4e;
+  --leyan: #6c63ff; --leyan-l: rgba(108,99,255,0.15); --leyan-t: #a89fff;
+  --yann: #00c9a7; --yann-l: rgba(0,201,167,0.13); --yann-t: #4dddcc;
+  --olivia: #f97068; --olivia-l: rgba(249,112,104,0.13); --olivia-t: #fba09a;
+  --all: #f4c430; --all-l: rgba(244,196,48,0.12); --all-t: #f9d96e;
+  --crit: #ff4757; --crit-l: rgba(255,71,87,0.12);
+  --warn: #ffa502; --warn-l: rgba(255,165,2,0.12);
+  --osc: #2ed573; --osc-l: rgba(46,213,115,0.12);
+  --radius: 10px; --radius-sm: 6px;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { background: var(--bg); color: var(--text); font-family: 'Sora', sans-serif; font-size: 14px; }
+body { min-height: 100vh; }
+
+/* Setup */
+#setup-screen { min-height:100vh; display:flex; align-items:center; justify-content:center; padding:24px; }
+.setup-card { background:var(--card); border:1px solid var(--border2); border-radius:16px; padding:36px 40px; max-width:560px; width:100%; }
+.setup-step { display:flex; gap:14px; margin-bottom:20px; }
+.setup-num { width:26px; height:26px; border-radius:50%; background:var(--leyan-l); color:var(--leyan-t); font-size:12px; font-weight:600; display:flex; align-items:center; justify-content:center; flex-shrink:0; margin-top:1px; font-family:'DM Mono',monospace; }
+.setup-step-body { flex:1; }
+.setup-step-title { font-size:13px; font-weight:500; margin-bottom:4px; }
+.setup-step-desc { font-size:12px; color:var(--muted); line-height:1.6; }
+.setup-step-desc a { color:var(--leyan-t); }
+.setup-input { width:100%; padding:9px 12px; background:var(--bg2); border:1px solid var(--border2); border-radius:var(--radius-sm); color:var(--text); font-family:'DM Mono',monospace; font-size:12px; outline:none; transition:border-color .15s; margin-top:8px; }
+.setup-input:focus { border-color:var(--leyan); }
+.setup-input::placeholder { color:var(--dim); }
+.setup-btn { width:100%; padding:12px; background:var(--leyan); border:none; border-radius:var(--radius-sm); color:#fff; font-size:14px; font-weight:500; font-family:'Sora',sans-serif; cursor:pointer; margin-top:24px; transition:opacity .15s; }
+.setup-btn:hover { opacity:.85; }
+.setup-btn:disabled { opacity:.4; cursor:not-allowed; }
+.setup-error { font-size:12px; color:var(--crit); margin-top:10px; display:none; }
+.setup-code-block { background:var(--bg2); border:1px solid var(--border); border-radius:var(--radius-sm); padding:10px 14px; font-family:'DM Mono',monospace; font-size:11px; color:var(--leyan-t); margin-top:8px; line-height:1.7; white-space:pre-wrap; word-break:break-all; }
+
+/* App */
+#app-screen { display:none; }
+.shell { display:flex; height:100vh; overflow:hidden; }
+.sidebar { width:220px; flex-shrink:0; background:var(--bg2); border-right:1px solid var(--border); display:flex; flex-direction:column; padding:20px 0; }
+.main { flex:1; overflow-y:auto; background:var(--bg); }
+.logo { padding:0 20px 24px; border-bottom:1px solid var(--border); margin-bottom:16px; }
+.logo-title { font-size:16px; font-weight:600; letter-spacing:.5px; }
+.logo-sub { font-size:10px; color:var(--muted); font-family:'DM Mono',monospace; margin-top:2px; }
+.nav-item { display:flex; align-items:center; gap:10px; padding:9px 20px; cursor:pointer; color:var(--muted); font-size:13px; transition:all .15s; border-left:2px solid transparent; }
+.nav-item:hover { color:var(--text); background:rgba(255,255,255,0.03); }
+.nav-item.active { color:var(--text); background:rgba(255,255,255,0.05); border-left-color:var(--leyan); }
+.nav-icon { width:16px; text-align:center; font-size:14px; }
+.sidebar-bottom { margin-top:auto; padding:16px 20px; border-top:1px solid var(--border); }
+.sync-indicator { display:flex; align-items:center; gap:6px; font-size:11px; font-family:'DM Mono',monospace; }
+.sync-dot { width:6px; height:6px; border-radius:50%; background:var(--osc); flex-shrink:0; animation:pulse 2s infinite; }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+.sync-dot.warn { background:var(--warn); animation:none; }
+.sync-dot.err { background:var(--crit); animation:none; }
+.sync-text { color:var(--muted); }
+.topbar { display:flex; align-items:center; gap:12px; padding:16px 28px; border-bottom:1px solid var(--border); background:var(--bg); }
+.topbar-title { font-size:15px; font-weight:500; flex:1; }
+.days-badge { font-family:'DM Mono',monospace; font-size:12px; background:var(--crit-l); color:var(--crit); padding:4px 10px; border-radius:20px; border:1px solid rgba(255,71,87,0.3); }
+.view { display:none; padding:24px 28px; }
+.view.active { display:block; }
+
+/* Stats */
+.stats-row { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-bottom:24px; }
+.stat-card { background:var(--card); border:1px solid var(--border); border-radius:var(--radius); padding:16px 18px; }
+.stat-label { font-size:10px; color:var(--muted); text-transform:uppercase; letter-spacing:.8px; font-family:'DM Mono',monospace; margin-bottom:8px; }
+.stat-val { font-size:26px; font-weight:600; font-family:'DM Mono',monospace; }
+.stat-sub { font-size:11px; color:var(--muted); margin-top:4px; }
+.pbar-wrap { height:3px; background:var(--bg3); border-radius:2px; margin-top:10px; overflow:hidden; }
+.pbar { height:100%; border-radius:2px; transition:width .4s; }
+
+/* Member cards */
+.member-row { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin-bottom:24px; }
+.member-card { background:var(--card); border:1px solid var(--border); border-radius:var(--radius); padding:16px; position:relative; overflow:hidden; }
+.member-card::before { content:''; position:absolute; top:0; left:0; right:0; height:2px; }
+.member-card.L::before { background:var(--leyan); }
+.member-card.Y::before { background:var(--yann); }
+.member-card.O::before { background:var(--olivia); }
+.member-avatar { width:36px; height:36px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:13px; font-weight:600; margin-bottom:10px; }
+.member-name { font-size:14px; font-weight:500; }
+.member-seq { font-size:11px; color:var(--muted); margin-top:2px; }
+.member-pct { font-size:20px; font-weight:600; font-family:'DM Mono',monospace; margin-top:10px; }
+.member-done { font-size:11px; color:var(--muted); }
+.section-title { font-size:11px; font-weight:500; color:var(--muted); text-transform:uppercase; letter-spacing:.8px; font-family:'DM Mono',monospace; margin-bottom:12px; }
+
+/* Phase + tasks */
+.phase-block { margin-bottom:4px; }
+.phase-header { display:flex; align-items:center; gap:8px; padding:10px 14px; border-radius:var(--radius); background:var(--bg2); border:1px solid var(--border); cursor:pointer; user-select:none; transition:background .15s; }
+.phase-header:hover { background:var(--bg3); }
+.phase-dot { width:8px; height:8px; border-radius:50%; flex-shrink:0; }
+.phase-name { font-size:13px; font-weight:500; flex:1; }
+.phase-dates { font-size:10px; color:var(--muted); font-family:'DM Mono',monospace; }
+.phase-progress { font-size:10px; color:var(--muted); font-family:'DM Mono',monospace; min-width:40px; text-align:right; }
+.phase-chevron { font-size:9px; color:var(--dim); transition:transform .2s; }
+.phase-header.open .phase-chevron { transform:rotate(90deg); }
+.phase-tasks { padding-left:2px; }
+.phase-add-btn { display:flex; align-items:center; gap:6px; padding:6px 14px; margin:2px 0; border-radius:var(--radius-sm); color:var(--muted); font-size:11px; cursor:pointer; border:1px dashed var(--border2); background:transparent; width:100%; font-family:'Sora',sans-serif; transition:all .15s; }
+.phase-add-btn:hover { color:var(--text); border-color:var(--border2); background:var(--bg2); }
+
+.task-row { display:flex; align-items:flex-start; gap:10px; padding:9px 14px; margin:2px 0; border-radius:var(--radius-sm); border-left:2px solid transparent; transition:background .1s; }
+.task-row:hover { background:var(--bg2); }
+.task-row:hover .task-actions { opacity:1; }
+.task-check { width:16px; height:16px; border-radius:4px; border:1.5px solid var(--dim); flex-shrink:0; margin-top:1px; display:flex; align-items:center; justify-content:center; transition:all .15s; cursor:pointer; }
+.task-check.done { border-color:var(--osc); background:var(--osc); }
+.task-check.done::after { content:''; display:block; width:8px; height:5px; border-left:1.5px solid #0d0f14; border-bottom:1.5px solid #0d0f14; transform:rotate(-45deg) translateY(-1px); }
+.task-body { flex:1; min-width:0; }
+.task-title { font-size:13px; line-height:1.45; color:var(--text); }
+.task-title.done { color:var(--muted); text-decoration:line-through; }
+.task-detail { font-size:11px; color:var(--muted); margin-top:3px; line-height:1.5; }
+.task-meta { display:flex; align-items:center; gap:6px; margin-top:5px; flex-wrap:wrap; }
+.tag { font-size:10px; padding:2px 7px; border-radius:20px; font-weight:500; white-space:nowrap; font-family:'DM Mono',monospace; }
+.tag-crit { background:var(--crit-l); color:var(--crit); }
+.tag-warn { background:var(--warn-l); color:var(--warn); }
+.tag-osc { background:var(--osc-l); color:var(--osc); }
+.tag-s1 { background:var(--leyan-l); color:var(--leyan-t); }
+.tag-s2 { background:var(--yann-l); color:var(--yann-t); }
+.tag-s3 { background:var(--olivia-l); color:var(--olivia-t); }
+.assign-btn { margin-left:auto; flex-shrink:0; }
+.assign-pill { font-size:10px; padding:3px 8px; border-radius:20px; border:1px solid var(--border2); background:transparent; color:var(--muted); cursor:pointer; font-family:'DM Mono',monospace; transition:all .15s; white-space:nowrap; }
+.assign-pill.L { background:var(--leyan-l); color:var(--leyan-t); border-color:rgba(108,99,255,.3); }
+.assign-pill.Y { background:var(--yann-l); color:var(--yann-t); border-color:rgba(0,201,167,.3); }
+.assign-pill.O { background:var(--olivia-l); color:var(--olivia-t); border-color:rgba(249,112,104,.3); }
+.assign-pill.ALL { background:var(--all-l); color:var(--all-t); border-color:rgba(244,196,48,.3); }
+.task-actions { opacity:0; display:flex; gap:4px; flex-shrink:0; transition:opacity .15s; margin-top:1px; }
+.task-action-btn { width:22px; height:22px; border-radius:4px; border:none; background:transparent; color:var(--muted); cursor:pointer; font-size:12px; display:flex; align-items:center; justify-content:center; transition:all .15s; padding:0; }
+.task-action-btn:hover { background:var(--bg3); color:var(--text); }
+.task-action-btn.del:hover { background:var(--crit-l); color:var(--crit); }
+
+/* Filters */
+.filter-bar { display:flex; gap:6px; margin-bottom:16px; flex-wrap:wrap; align-items:center; }
+.filter-btn { padding:6px 14px; border-radius:20px; border:1px solid var(--border2); background:transparent; color:var(--muted); font-size:12px; cursor:pointer; font-family:'Sora',sans-serif; transition:all .15s; }
+.filter-btn:hover { color:var(--text); background:var(--bg3); }
+.filter-btn.active { color:var(--text); background:var(--bg3); }
+.filter-btn.f-L.active { background:var(--leyan-l); color:var(--leyan-t); border-color:rgba(108,99,255,.4); }
+.filter-btn.f-Y.active { background:var(--yann-l); color:var(--yann-t); border-color:rgba(0,201,167,.4); }
+.filter-btn.f-O.active { background:var(--olivia-l); color:var(--olivia-t); border-color:rgba(249,112,104,.4); }
+.filter-btn.f-osc.active { background:var(--osc-l); color:var(--osc); border-color:rgba(46,213,115,.4); }
+.filter-btn.f-crit.active { background:var(--crit-l); color:var(--crit); border-color:rgba(255,71,87,.4); }
+.add-task-global-btn { margin-left:auto; padding:6px 14px; border-radius:20px; border:1px solid var(--leyan); background:var(--leyan-l); color:var(--leyan-t); font-size:12px; cursor:pointer; font-family:'Sora',sans-serif; transition:all .15s; }
+.add-task-global-btn:hover { background:var(--leyan); color:#fff; }
+
+/* Gantt */
+.gantt-outer { overflow-x:auto; }
+.gantt-table { border-collapse:collapse; min-width:100%; }
+.gantt-label { font-size:11px; color:var(--muted); padding:6px 10px 6px 0; white-space:nowrap; min-width:150px; max-width:200px; overflow:hidden; text-overflow:ellipsis; }
+.gantt-cell { padding:3px 1px; }
+.gantt-bar { height:20px; border-radius:4px; opacity:.85; }
+.gantt-head { font-size:9px; color:var(--muted); font-family:'DM Mono',monospace; text-align:center; padding:4px 2px; border-bottom:1px solid var(--border); }
+.gantt-head.today { color:var(--crit); font-weight:600; }
+.gantt-head.deadline { color:var(--crit); font-weight:600; }
+
+/* Calendar */
+.cal-grid { display:grid; grid-template-columns:repeat(7,1fr); gap:4px; }
+.cal-day-name { font-size:10px; color:var(--muted); text-align:center; padding:6px 0; font-family:'DM Mono',monospace; text-transform:uppercase; letter-spacing:.5px; }
+.cal-cell { min-height:72px; background:var(--card); border:1px solid var(--border); border-radius:var(--radius-sm); padding:6px; }
+.cal-cell.other-month { opacity:.3; }
+.cal-cell.today { border-color:var(--leyan); border-width:1.5px; }
+.cal-cell.deadline-day { border-color:var(--crit); border-width:1.5px; }
+.cal-cell.past { background:var(--bg2); }
+.cal-num { font-size:11px; color:var(--muted); font-family:'DM Mono',monospace; margin-bottom:4px; }
+.cal-cell.today .cal-num { color:var(--leyan); font-weight:600; }
+.cal-event { font-size:9px; padding:2px 5px; border-radius:3px; margin-bottom:2px; line-height:1.4; color:#fff; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+
+/* Team */
+.team-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:16px; }
+.team-card { background:var(--card); border:1px solid var(--border); border-radius:var(--radius); padding:20px; position:relative; overflow:hidden; }
+.team-card-top { height:3px; position:absolute; top:0; left:0; right:0; }
+.team-name-input { background:transparent; border:none; border-bottom:1px solid var(--border2); color:var(--text); font-size:18px; font-family:'Sora',sans-serif; font-weight:500; padding:4px 0; width:100%; outline:none; margin-bottom:4px; }
+.team-name-input:focus { border-bottom-color:var(--leyan); }
+.team-seq-label { font-size:11px; color:var(--muted); font-family:'DM Mono',monospace; margin-bottom:16px; }
+.team-big-pct { font-size:36px; font-weight:600; font-family:'DM Mono',monospace; }
+.team-done-label { font-size:11px; color:var(--muted); margin-top:2px; }
+.team-pbar { height:4px; background:var(--bg3); border-radius:2px; margin-top:14px; overflow:hidden; }
+.team-pbar-fill { height:100%; border-radius:2px; transition:width .4s; }
+
+/* Crit list */
+.crit-item { display:flex; align-items:center; gap:10px; padding:8px 12px; background:var(--card); border:1px solid var(--border); border-radius:var(--radius-sm); margin-bottom:4px; border-left:3px solid var(--crit); }
+.crit-item-title { font-size:12px; flex:1; }
+.crit-badge { font-size:10px; padding:2px 7px; border-radius:20px; background:var(--crit-l); color:var(--crit); font-family:'DM Mono',monospace; }
+
+/* Modals */
+.modal-bg { display:none; position:fixed; inset:0; background:rgba(0,0,0,.75); z-index:100; align-items:center; justify-content:center; padding:20px; }
+.modal-bg.open { display:flex; }
+.modal { background:var(--card); border:1px solid var(--border2); border-radius:var(--radius); padding:24px; width:100%; max-width:340px; }
+.modal-title { font-size:14px; font-weight:500; margin-bottom:4px; }
+.modal-task { font-size:11px; color:var(--muted); margin-bottom:16px; line-height:1.4; }
+.modal-options { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.modal-opt { padding:10px 14px; border-radius:var(--radius-sm); border:1px solid var(--border2); cursor:pointer; font-size:12px; text-align:center; transition:all .15s; background:transparent; color:var(--text); font-family:'Sora',sans-serif; }
+.modal-opt.opt-L:hover,.modal-opt.opt-L.selected{background:var(--leyan-l);border-color:rgba(108,99,255,.4);color:var(--leyan-t);}
+.modal-opt.opt-Y:hover,.modal-opt.opt-Y.selected{background:var(--yann-l);border-color:rgba(0,201,167,.4);color:var(--yann-t);}
+.modal-opt.opt-O:hover,.modal-opt.opt-O.selected{background:var(--olivia-l);border-color:rgba(249,112,104,.4);color:var(--olivia-t);}
+.modal-opt.opt-ALL:hover,.modal-opt.opt-ALL.selected{background:var(--all-l);border-color:rgba(244,196,48,.4);color:var(--all-t);}
+.modal-close { margin-top:12px; width:100%; padding:8px; border-radius:var(--radius-sm); border:1px solid var(--border); background:transparent; color:var(--muted); cursor:pointer; font-family:'Sora',sans-serif; font-size:12px; }
+
+/* Task editor modal */
+.editor-modal { max-width:500px; }
+.field-label { font-size:11px; color:var(--muted); font-family:'DM Mono',monospace; margin-bottom:5px; margin-top:14px; display:block; }
+.field-input { width:100%; padding:9px 12px; background:var(--bg2); border:1px solid var(--border2); border-radius:var(--radius-sm); color:var(--text); font-family:'Sora',sans-serif; font-size:13px; outline:none; transition:border-color .15s; }
+.field-input:focus { border-color:var(--leyan); }
+.field-textarea { min-height:80px; resize:vertical; }
+.field-select { appearance:none; cursor:pointer; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%236b7280'/%3E%3C/svg%3E"); background-repeat:no-repeat; background-position:right 12px center; padding-right:30px; }
+.tags-checkboxes { display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; }
+.tag-checkbox { display:none; }
+.tag-checkbox-label { font-size:10px; padding:3px 9px; border-radius:20px; border:1px solid var(--border2); color:var(--muted); cursor:pointer; font-family:'DM Mono',monospace; transition:all .15s; }
+.tag-checkbox:checked + .tag-checkbox-label { border-color:transparent; }
+.tag-checkbox:checked + .tag-checkbox-label.lbl-crit { background:var(--crit-l); color:var(--crit); border-color:var(--crit); }
+.tag-checkbox:checked + .tag-checkbox-label.lbl-warn { background:var(--warn-l); color:var(--warn); border-color:var(--warn); }
+.tag-checkbox:checked + .tag-checkbox-label.lbl-osc { background:var(--osc-l); color:var(--osc); border-color:var(--osc); }
+.tag-checkbox:checked + .tag-checkbox-label.lbl-s1 { background:var(--leyan-l); color:var(--leyan-t); border-color:var(--leyan); }
+.tag-checkbox:checked + .tag-checkbox-label.lbl-s2 { background:var(--yann-l); color:var(--yann-t); border-color:var(--yann); }
+.tag-checkbox:checked + .tag-checkbox-label.lbl-s3 { background:var(--olivia-l); color:var(--olivia-t); border-color:var(--olivia); }
+.editor-footer { display:flex; gap:8px; margin-top:20px; }
+.btn-primary { flex:1; padding:10px; background:var(--leyan); border:none; border-radius:var(--radius-sm); color:#fff; font-size:13px; font-weight:500; font-family:'Sora',sans-serif; cursor:pointer; transition:opacity .15s; }
+.btn-primary:hover { opacity:.85; }
+.btn-secondary { padding:10px 16px; background:transparent; border:1px solid var(--border2); border-radius:var(--radius-sm); color:var(--muted); font-size:13px; font-family:'Sora',sans-serif; cursor:pointer; }
+.btn-danger { padding:10px 16px; background:var(--crit-l); border:1px solid rgba(255,71,87,.3); border-radius:var(--radius-sm); color:var(--crit); font-size:13px; font-family:'Sora',sans-serif; cursor:pointer; }
+
+::-webkit-scrollbar { width:4px; height:4px; }
+::-webkit-scrollbar-track { background:transparent; }
+::-webkit-scrollbar-thumb { background:var(--dim); border-radius:2px; }
+</style>
+</head>
+<body>
+
+<!-- SETUP SCREEN -->
+<div id="setup-screen">
+  <div class="setup-card">
+    <div style="font-size:20px;font-weight:600;margin-bottom:6px;">🤖 Drawbot — Configuration Firebase</div>
+    <div style="font-size:13px;color:var(--muted);margin-bottom:28px;line-height:1.6;">Suis ces 4 étapes (5 minutes). Firebase est gratuit et synchronise les données en temps réel entre Leyan, Yann et Olivia.</div>
+
+    <div class="setup-step">
+      <div class="setup-num">1</div>
+      <div class="setup-step-body">
+        <div class="setup-step-title">Créer un projet Firebase</div>
+        <div class="setup-step-desc">Va sur <a href="https://console.firebase.google.com" target="_blank">console.firebase.google.com</a> → "Ajouter un projet" → Nom : <strong>drawbot-ece</strong> → Désactiver Analytics → Créer.</div>
+      </div>
+    </div>
+    <div class="setup-step">
+      <div class="setup-num">2</div>
+      <div class="setup-step-body">
+        <div class="setup-step-title">Activer Realtime Database</div>
+        <div class="setup-step-desc">Menu gauche → "Realtime Database" → "Créer une base de données" → région <strong>europe-west1</strong> → Mode <strong>test</strong> → Activer.</div>
+      </div>
+    </div>
+    <div class="setup-step">
+      <div class="setup-num">3</div>
+      <div class="setup-step-body">
+        <div class="setup-step-title">Récupérer la config</div>
+        <div class="setup-step-desc">Roue dentée ⚙️ → Paramètres du projet → onglet Général → bouton &lt;/&gt; → Enregistrer l'appli → copier <code>apiKey</code>, <code>databaseURL</code>, <code>appId</code>.</div>
+        <div class="setup-code-block">apiKey: "AIzaSy..."
+databaseURL: "https://drawbot-ece-default-rtdb.europe-west1.firebasedatabase.app"
+appId: "1:123456789:web:abc123"</div>
+      </div>
+    </div>
+    <div class="setup-step">
+      <div class="setup-num">4</div>
+      <div class="setup-step-body">
+        <div class="setup-step-title">Coller les valeurs ici</div>
+        <input class="setup-input" id="dbUrl" placeholder="https://drawbot-ece-default-rtdb.europe-west1.firebasedatabase.app" />
+        <input class="setup-input" id="apiKey" placeholder="AIzaSy..." style="margin-top:6px;" />
+        <input class="setup-input" id="appId" placeholder="1:123456789:web:abc123" style="margin-top:6px;" />
+      </div>
+    </div>
+    <button class="setup-btn" id="startBtn" onclick="startApp()">Lancer l'application →</button>
+    <div class="setup-error" id="setup-error"></div>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="app-screen">
+<div class="shell">
+<aside class="sidebar">
+  <div class="logo">
+    <div class="logo-title">Drawbot 🤖</div>
+    <div class="logo-sub">ECE · Systèmes Bouclés · 2026</div>
+  </div>
+  <nav>
+    <div class="nav-item active" onclick="showView('dashboard')"><span class="nav-icon">◈</span>Vue d'ensemble</div>
+    <div class="nav-item" onclick="showView('tasks')"><span class="nav-icon">≡</span>Tâches</div>
+    <div class="nav-item" onclick="showView('gantt')"><span class="nav-icon">▬</span>Gantt</div>
+    <div class="nav-item" onclick="showView('calendar')"><span class="nav-icon">◻</span>Calendrier</div>
+    <div class="nav-item" onclick="showView('team')"><span class="nav-icon">◉</span>Équipe</div>
+  </nav>
+  <div class="sidebar-bottom">
+    <div class="sync-indicator"><div class="sync-dot" id="syncDot"></div><span class="sync-text" id="syncText">Connexion...</span></div>
+    <div style="font-size:10px;color:var(--muted);margin-top:6px;font-family:'DM Mono',monospace;" id="lastSync"></div>
+  </div>
+</aside>
+
+<div class="main">
+  <div class="topbar">
+    <div class="topbar-title" id="topbarTitle">Vue d'ensemble</div>
+    <div class="days-badge" id="daysBadge">22 jours restants</div>
+  </div>
+
+  <!-- DASHBOARD -->
+  <div class="view active" id="view-dashboard">
+    <div class="stats-row">
+      <div class="stat-card"><div class="stat-label">Total tâches</div><div class="stat-val" id="s-total">0</div><div class="stat-sub">dans tout le projet</div></div>
+      <div class="stat-card"><div class="stat-label">Complétées</div><div class="stat-val" id="s-done" style="color:var(--osc)">0</div><div class="pbar-wrap"><div class="pbar" id="main-pbar" style="background:var(--osc);width:0%"></div></div></div>
+      <div class="stat-card"><div class="stat-label">Critiques restantes</div><div class="stat-val" id="s-crit" style="color:var(--crit)">0</div><div class="stat-sub">à valider absolument</div></div>
+      <div class="stat-card"><div class="stat-label">Jours avant S1</div><div class="stat-val" id="s-days" style="color:var(--warn)">22</div><div class="stat-sub">soutenance 20 avril</div></div>
+    </div>
+    <div class="member-row">
+      <div class="member-card L"><div class="member-avatar" style="background:var(--leyan-l);color:var(--leyan-t)">L</div><div class="member-name" id="dash-name-L">Leyan</div><div class="member-seq">Séquence 1 — L'escalier</div><div class="member-pct" style="color:var(--leyan-t)" id="dash-pct-L">0%</div><div class="member-done" id="dash-done-L">0 / 0 tâches</div><div class="pbar-wrap"><div class="pbar" id="dash-pbar-L" style="background:var(--leyan);width:0%"></div></div></div>
+      <div class="member-card Y"><div class="member-avatar" style="background:var(--yann-l);color:var(--yann-t)">Y</div><div class="member-name" id="dash-name-Y">Yann</div><div class="member-seq">Séquence 2 — Le cercle</div><div class="member-pct" style="color:var(--yann-t)" id="dash-pct-Y">0%</div><div class="member-done" id="dash-done-Y">0 / 0 tâches</div><div class="pbar-wrap"><div class="pbar" id="dash-pbar-Y" style="background:var(--yann);width:0%"></div></div></div>
+      <div class="member-card O"><div class="member-avatar" style="background:var(--olivia-l);color:var(--olivia-t)">O</div><div class="member-name" id="dash-name-O">Olivia</div><div class="member-seq">Séquence 3 — Rose des vents</div><div class="member-pct" style="color:var(--olivia-t)" id="dash-pct-O">0%</div><div class="member-done" id="dash-done-O">0 / 0 tâches</div><div class="pbar-wrap"><div class="pbar" id="dash-pbar-O" style="background:var(--olivia);width:0%"></div></div></div>
+    </div>
+    <div class="section-title">Tâches critiques non complétées</div>
+    <div id="crit-list"></div>
+  </div>
+
+  <!-- TASKS -->
+  <div class="view" id="view-tasks">
+    <div class="filter-bar">
+      <button class="filter-btn active" onclick="setFilter('all',this)">Toutes</button>
+      <button class="filter-btn f-L" onclick="setFilter('L',this)" id="fbtn-L">Leyan</button>
+      <button class="filter-btn f-Y" onclick="setFilter('Y',this)" id="fbtn-Y">Yann</button>
+      <button class="filter-btn f-O" onclick="setFilter('O',this)" id="fbtn-O">Olivia</button>
+      <button class="filter-btn" onclick="setFilter('ALL',this)">Équipe entière</button>
+      <button class="filter-btn f-osc" onclick="setFilter('osc',this)">🔬 Oscillo</button>
+      <button class="filter-btn f-crit" onclick="setFilter('crit',this)">⚡ Critiques</button>
+      <button class="filter-btn" onclick="setFilter('undone',this)">Non faites</button>
+      <button class="add-task-global-btn" onclick="openTaskEditor(null,null)">+ Nouvelle tâche</button>
+    </div>
+    <div id="task-list"></div>
+  </div>
+
+  <!-- GANTT -->
+  <div class="view" id="view-gantt">
+    <div style="font-size:11px;color:var(--muted);margin-bottom:16px;font-family:'DM Mono',monospace;">Ligne rouge = aujourd'hui · Tirets rouges = Soutenance 1 (20 avril)</div>
+    <div class="gantt-outer" id="gantt-container"></div>
+  </div>
+
+  <!-- CALENDAR -->
+  <div class="view" id="view-calendar">
+    <div style="font-size:13px;font-weight:500;margin-bottom:16px;">Mars — Avril 2026</div>
+    <div class="cal-grid" id="cal-header"></div>
+    <div class="cal-grid" id="cal-grid" style="margin-top:4px;"></div>
+  </div>
+
+  <!-- TEAM -->
+  <div class="view" id="view-team">
+    <div style="font-size:12px;color:var(--muted);margin-bottom:20px;">Les prénoms sont synchronisés entre tous les appareils en temps réel.</div>
+    <div class="team-grid" id="team-view"></div>
+  </div>
+</div>
+</div>
+</div>
+
+<!-- ASSIGN MODAL -->
+<div class="modal-bg" id="assignModal">
+  <div class="modal">
+    <div class="modal-title">Assigner cette tâche</div>
+    <div class="modal-task" id="modal-task-title"></div>
+    <div class="modal-options">
+      <button class="modal-opt opt-L" id="mopt-L" onclick="assignTask('L')">Leyan</button>
+      <button class="modal-opt opt-Y" id="mopt-Y" onclick="assignTask('Y')">Yann</button>
+      <button class="modal-opt opt-O" id="mopt-O" onclick="assignTask('O')">Olivia</button>
+      <button class="modal-opt opt-ALL" onclick="assignTask('ALL')">Tout le monde</button>
+    </div>
+    <button class="modal-close" onclick="closeModal('assignModal')">Annuler</button>
+  </div>
+</div>
+
+<!-- TASK EDITOR MODAL -->
+<div class="modal-bg" id="editorModal">
+  <div class="modal editor-modal">
+    <div class="modal-title" id="editor-title">Nouvelle tâche</div>
+
+    <label class="field-label">Titre *</label>
+    <input class="field-input" id="ed-title" placeholder="Ex: Souder les headers nodeMCU" />
+
+    <label class="field-label">Détails / description</label>
+    <textarea class="field-input field-textarea" id="ed-detail" placeholder="Instructions précises, points d'attention..."></textarea>
+
+    <label class="field-label">Phase</label>
+    <select class="field-input field-select" id="ed-phase"></select>
+
+    <label class="field-label">Tags</label>
+    <div class="tags-checkboxes">
+      <input type="checkbox" class="tag-checkbox" id="tag-crit" value="crit"><label for="tag-crit" class="tag-checkbox-label lbl-crit">⚡ critique</label>
+      <input type="checkbox" class="tag-checkbox" id="tag-warn" value="warn"><label for="tag-warn" class="tag-checkbox-label lbl-warn">⚠ attention</label>
+      <input type="checkbox" class="tag-checkbox" id="tag-osc" value="osc"><label for="tag-osc" class="tag-checkbox-label lbl-osc">🔬 oscillo</label>
+      <input type="checkbox" class="tag-checkbox" id="tag-s1" value="s1"><label for="tag-s1" class="tag-checkbox-label lbl-s1">séq.1</label>
+      <input type="checkbox" class="tag-checkbox" id="tag-s2" value="s2"><label for="tag-s2" class="tag-checkbox-label lbl-s2">séq.2</label>
+      <input type="checkbox" class="tag-checkbox" id="tag-s3" value="s3"><label for="tag-s3" class="tag-checkbox-label lbl-s3">séq.3</label>
+    </div>
+
+    <div class="editor-footer">
+      <button class="btn-danger" id="ed-delete-btn" onclick="deleteTask()" style="display:none;">Supprimer</button>
+      <button class="btn-secondary" onclick="closeModal('editorModal')">Annuler</button>
+      <button class="btn-primary" onclick="saveTask()">Enregistrer</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<script>
+// ══════════════════════════════════════════════════════════
+// DATA — default phases & tasks
+// ══════════════════════════════════════════════════════════
+const TODAY = new Date('2026-03-29');
+const DEADLINE = new Date('2026-04-20');
+const DAYS_LEFT = Math.ceil((DEADLINE - TODAY) / 86400000);
+
+const DEFAULT_PHASES = [
+  { id:'asm', label:'Assemblage électronique', dates:'29–31 mars', color:'#378ADD', ganttStart:0, ganttDur:3, tasks:[
+    {id:'a1',t:'Souder le bouton ON/OFF (SW1, face ECE)',d:'Composant symétrique, pas de polarité. Vérifier continuité au multimètre.',tags:['warn']},
+    {id:'a2',t:'Souder les headers nodeMCU 2×15 broches (face ECE)',d:'Insérer le nodeMCU pour guider l\'alignement avant de braser.',tags:['crit']},
+    {id:'a3',t:'Souder connecteurs moteurs & encodeurs J1 J2 J3 J4',d:'Repérer le sens via le silkscreen. Vérifier continuité de chaque fil.',tags:['warn']},
+    {id:'a4',t:'Souder C18 (10µF) — polarité CRITIQUE',d:'Pôle (–) côté centre carte, face ECE. Patte longue = (+) côté bord. Aucun marquage sur PCB.',tags:['crit']},
+    {id:'a5',t:'Souder boîtiers piles (brasage face opposée)',d:'Un support de chaque côté. Vérifier 6V nominal.',tags:[]},
+    {id:'a6',t:'Vérification complète avant première mise sous tension',d:'Résistance VCC–GND doit être > quelques kΩ. Aucun court-circuit.',tags:['crit']},
+  ]},
+  { id:'mec', label:'Assemblage mécanique', dates:'29–31 mars', color:'#5DCAA5', ganttStart:0, ganttDur:3, tasks:[
+    {id:'m1',t:'Assembler pneus silicone sur jantes (click × 2)',d:'',tags:[]},
+    {id:'m2',t:'Visser supports moteurs sur châssis (face ECE)',d:'Ne pas trop serrer (plastique fragile).',tags:[]},
+    {id:'m3',t:'Connecter moteurs — sens obligatoire',d:'GAUCHE : blanc→rouge. DROIT : rouge→blanc.',tags:['crit']},
+    {id:'m4',t:'Monter roues sur axes moteurs (click)',d:'Vérifier qu\'elles ne glissent pas sur l\'axe.',tags:[]},
+    {id:'m5',t:'Insérer nodeMCU sur headers + insérer piles',d:'USB nodeMCU côté bord de carte. Plots piles côté sans ressort.',tags:['crit']},
+    {id:'m6',t:'Monter support feutre + feutre (face Projet Gyrobot)',d:'Châssis horizontal. Retirer le feutre pour le transport !',tags:['warn']},
+  ]},
+  { id:'fw', label:'Firmware & prise en main', dates:'29 mars – 6 avril', color:'#EF9F27', ganttStart:0, ganttDur:9, tasks:[
+    {id:'f1',t:'Installer VSCode + PlatformIO + board ESP32',d:'Framework Arduino. Tester upload via micro-USB (switch OFF pendant upload).',tags:[]},
+    {id:'f2',t:'Téléverser blink — vérifier LEDs U1 U2 (pins 25, 26)',d:'LED clignotante = firmware OK.',tags:[]},
+    {id:'f3',t:'Commander les moteurs en PWM dans les 4 directions',d:'EN_D=23, EN_G=4 en HIGH. PWM sur IN_1_D=19 et IN_1_G=17.',tags:[]},
+    {id:'f4',t:'Observer signal PWM moteur à l\'oscilloscope',d:'Sonde sur IN_1_D (pin 19). Mesurer fréquence et rapport cyclique. Comparer 25%/50%/100%.',tags:['osc']},
+    {id:'f5',t:'Observer encodeurs en quadrature à l\'oscilloscope (A/B)',d:'ENC_D_CH_A (27) et ENC_D_CH_B (14). Vérifier décalage 90°. Calculer RPM.',tags:['osc','warn']},
+    {id:'f6',t:'Lire encodeurs via interruptions hardware',d:'attachInterrupt() sur CH_A. Compter impulsions, calculer vitesse en cm/s.',tags:[]},
+    {id:'f7',t:'Observer bus I2C à l\'oscilloscope',d:'CH1=SCL (22), CH2=SDA (21). Vérifier 100 kHz, start bit, ACK.',tags:['osc']},
+    {id:'f8',t:'Lire IMU LSM6DS3 via I2C (addr 0x6B)',d:'Accéléro ±2g, gyro ±250°/s. Afficher via Teleplot.',tags:[]},
+    {id:'f9',t:'Lire magnétomètre LIS3MDL via I2C (addr 0x1E)',d:'Calculer cap = atan2(By, Bx). Comparer avec boussole smartphone.',tags:[]},
+    {id:'f10',t:'Mesurer alimentation moteurs sous charge à l\'oscillo',d:'Rail 6V sous charge pleine. Vérifier que C18 filtre le bruit.',tags:['osc','warn']},
+    {id:'f11',t:'Implémenter communication WiFi PC → ESP32',d:'Serveur TCP sur ESP32. Valider aller-retour avec echo.',tags:[]},
+    {id:'f12',t:'Courbe de calibrage moteur (vitesse vs PWM)',d:'PWM = 50,100,150,200,255. Zone morte ? Saturation ?',tags:['warn']},
+    {id:'f13',t:'Courbe de calibrage magnétomètre vs boussole smartphone',d:'Rotation 0° à 360° par pas de 30°. Calculer offset et erreur RMS.',tags:['warn']},
+  ]},
+  { id:'conc', label:'Conception (documents obligatoires)', dates:'29 mars – 7 avril', color:'#ffa502', ganttStart:0, ganttDur:9, tasks:[
+    {id:'c1',t:'Diagramme fonctionnel — ZÉRO nom de composant',d:'Lecture gauche→droite. Entrées & sorties explicites. Niveau fonctionnel pur.',tags:['crit']},
+    {id:'c2',t:'Architecture matérielle (2 sous-systèmes)',d:'PC (USB) + robot (piles 6V, 3.3V, DRV8837). Flèches WiFi.',tags:[]},
+    {id:'c3',t:'Schématique KiCAD — reverse engineering complet',d:'Fond blanc. Blocs encadrés. Numérotation slide 4. Labels réseau. Zéro erreur.',tags:['crit']},
+    {id:'c4',t:'Vérification ERC KiCAD (0 erreur tolérée)',d:'Run Electrical Rules Check. Corriger tous les warnings.',tags:['warn']},
+    {id:'c5',t:'Algorigramme Séq. 1 (norme ISO 5807)',d:'Réception commande WiFi → PID distance → PID angle → fin.',tags:['s1']},
+    {id:'c6',t:'Algorigramme Séq. 2 (norme ISO 5807)',d:'Réception rayon → calcul vitesses différentielles → boucle cercle → vérif fermeture.',tags:['s2']},
+    {id:'c7',t:'Algorigramme Séq. 3 (norme ISO 5807)',d:'Lecture magnéto → cap Nord → rotation PID → tracé flèche → remplissage.',tags:['s3']},
+    {id:'c8',t:'Schéma bloc Séq. 1 (avec toutes les boucles de retour)',d:'PID vitesse (encodeurs) + PID cap (IMU). Chaque bloc avec unités E/S.',tags:['s1','crit']},
+    {id:'c9',t:'Schéma bloc Séq. 2',d:'PID vitesse différentielle. Retour encodeurs. Consigne = rayon R.',tags:['s2','crit']},
+    {id:'c10',t:'Schéma bloc Séq. 3',d:'PID cap avec retour magnétomètre.',tags:['s3','crit']},
+  ]},
+  { id:'s1', label:'Séquence 1 — L\'escalier (Leyan)', dates:'1–12 avril', color:'#6c63ff', ganttStart:3, ganttDur:12, tasks:[
+    {id:'s1a',t:'PID position/vitesse roues (asservissement encodeurs)',d:'À démontrer EN PREMIER en soutenance.',tags:['s1','crit']},
+    {id:'s1b',t:'Analyser réponse PID à l\'oscillo (échelon de consigne)',d:'Dépassement, temps de montée, temps de réponse à 5%.',tags:['s1','osc']},
+    {id:'s1c',t:'Ligne droite 20 cm avec maintien de cap (IMU)',d:'Double boucle PID. Erreur ≤ 1 cm. Tester 5 fois.',tags:['s1']},
+    {id:'s1d',t:'Rotation 90° gauche (±5°)',d:'Gyro ou différentiel encodeurs.',tags:['s1']},
+    {id:'s1e',t:'Enchaînement complet : 20cm → 90°G → 10cm → 90°D → 40cm',d:'Le feutre trace en continu.',tags:['s1']},
+    {id:'s1f',t:'Marquer points départ et arrivée (croix, disque)',d:'ET1.1 obligatoire.',tags:['s1']},
+    {id:'s1g',t:'Envoi séquence 1 depuis PC via WiFi',d:'Format : "S1:20:90:10:90:40". Parser côté ESP32.',tags:['s1']},
+    {id:'s1h',t:'[FA1] Carrés circonscrits paramétrables',d:'Longueur côté + nombre de carrés depuis PC.',tags:['s1']},
+    {id:'s1i',t:'Graphique : distance mesurée vs commandée',d:'Min 6 points de 5 à 50 cm.',tags:['s1','warn']},
+    {id:'s1j',t:'Graphique : angle effectué vs commandé',d:'30°, 45°, 60°, 90°, 120°, 180°.',tags:['s1','warn']},
+    {id:'s1k',t:'Graphique temporel : cap en ligne droite',d:'Kp, Ki, Kd annotés.',tags:['s1','warn']},
+    {id:'s1l',t:'Scan du dessin escalier avec mesures manuelles',d:'Réglet + rapporteur. Reporter sur image.',tags:['s1']},
+  ]},
+  { id:'s2', label:'Séquence 2 — Le cercle (Yann)', dates:'1–12 avril', color:'#00c9a7', ganttStart:3, ganttDur:12, tasks:[
+    {id:'s2a',t:'Calcul cinématique différentielle pour cercle',d:'v_D = v×(1+L/2R), v_G = v×(1–L/2R). Mesurer L au pied à coulisse.',tags:['s2']},
+    {id:'s2b',t:'Mesurer l\'entraxe des roues précisément',d:'Répercussion directe sur la précision du rayon.',tags:['s2','warn']},
+    {id:'s2c',t:'Implémenter tracé de cercle rayon paramétrable via WiFi',d:'ET2.1 : format "S2:R=10".',tags:['s2']},
+    {id:'s2d',t:'Tester r=2, 5, 10, 20 cm (ET2.2)',d:'Erreur ≤ ±5 mm sur le diamètre.',tags:['s2','crit']},
+    {id:'s2e',t:'Vérifier fermeture du cercle (écart ≤ 5 mm)',d:'ET2.3. Ajuster durée rotation totale si nécessaire.',tags:['s2','crit']},
+    {id:'s2f',t:'Observer différentiel vitesse roues à l\'oscillo',d:'Ratio fréquence encodeurs = ratio théorique ?',tags:['s2','osc']},
+    {id:'s2g',t:'Régler PID vitesse pour cercle lisse',d:'Chaque roue asservie indépendamment.',tags:['s2','warn']},
+    {id:'s2h',t:'[FA2] Rosace 4+ pétales circumscrite',d:'4 arcs de 180° décalés de 45°.',tags:['s2']},
+    {id:'s2i',t:'Graphique : rayon mesuré vs rayon théorique',d:'Pour r=2,5,10,20 cm.',tags:['s2','warn']},
+    {id:'s2j',t:'Graphique : erreur de fermeture vs rayon',d:'Distance départ-arrivée en mm.',tags:['s2','warn']},
+    {id:'s2k',t:'Scan des cercles avec échelle et mesures',d:'Cohérence graphiques / physique obligatoire.',tags:['s2']},
+  ]},
+  { id:'s3', label:'Séquence 3 — Rose des vents (Olivia)', dates:'1–12 avril', color:'#f97068', ganttStart:3, ganttDur:12, tasks:[
+    {id:'s3a',t:'Calibration hard-iron magnétomètre (offset Bx, By)',d:'Rotation 360° lente. Offset = (max+min)/2.',tags:['s3','crit']},
+    {id:'s3b',t:'Calibration soft-iron (correction ellipticité)',d:'Normaliser les axes si ellipse.',tags:['s3','warn']},
+    {id:'s3c',t:'Observer trame I2C magnéto à l\'oscillo',d:'Décoder adresse 0x1E, data Bx_L Bx_H By_L By_H.',tags:['s3','osc']},
+    {id:'s3d',t:'Calculer cap Nord : atan2(By_corrigé, Bx_corrigé)',d:'Convertir en [0,360°]. Comparer smartphone.',tags:['s3']},
+    {id:'s3e',t:'PID rotation vers le Nord (±10°)',d:'ET3.1. Attention wraparound. Jury vérifie avec smartphone.',tags:['s3','crit']},
+    {id:'s3f',t:'Tracer flèche Nord quelle que soit position initiale',d:'ET3.3. Longueur > 3 cm (ET3.2).',tags:['s3','crit']},
+    {id:'s3g',t:'Remplir triangle flèche (≥80% surface colorée)',d:'ET3.4. Stratégie aller-retour.',tags:['s3','warn']},
+    {id:'s3h',t:'Éloigner robot de tout champ magnétique parasite',d:'Tables métal, câbles, aimants.',tags:['s3','warn']},
+    {id:'s3i',t:'[FA3] Rose des vents complète (cercle + 8 directions)',d:'N identifiable.',tags:['s3']},
+    {id:'s3j',t:'Graphique : erreur orientation vs angle de départ θ₀',d:'0°, 45°, 90°, 135°, 180°, 225°, 270°, 315°.',tags:['s3','warn']},
+    {id:'s3k',t:'Graphique : longueur flèche mesurée vs désirée',d:'L = 3, 5, 8, 10 cm.',tags:['s3','warn']},
+    {id:'s3l',t:'Scan rose des vents avec échelle + mesures',d:'Angle vs Nord réel.',tags:['s3']},
+  ]},
+  { id:'valid', label:'Tests & validations', dates:'7–17 avril', color:'#a29bfe', ganttStart:9, ganttDur:10, tasks:[
+    {id:'v1',t:'Tests de répétabilité × 5 pour chaque séquence',d:'Moyenne et écart-type des erreurs.',tags:['warn']},
+    {id:'v2',t:'Documenter fréquence d\'échantillonnage des PID',d:'Période réelle via micros().',tags:['warn']},
+    {id:'v3',t:'Tester l\'autonomie des piles',d:'Durée moteurs actifs. Tension en fin de vie.',tags:['warn']},
+    {id:'v4',t:'Tester le comportement sur différents sols',d:'Parquet, lino, papier...',tags:[]},
+    {id:'v5',t:'Documenter les limites techniques avec chiffres',d:'Fréquence PID, vitesse max, rayon min, précision, latence WiFi.',tags:['warn']},
+  ]},
+  { id:'rapport', label:'Rapport & Soutenance 1', dates:'14–20 avril', color:'#ff4757', ganttStart:16, ganttDur:6, tasks:[
+    {id:'r1',t:'Rédiger rapport — template Toolbox OBLIGATOIRE',d:'Conception + Développement + Tests & validations.',tags:['crit']},
+    {id:'r2',t:'Déposer code sur BC AVANT la soutenance',d:'DÉLAI STRICT. Un seul téléversement autorisé.',tags:['crit']},
+    {id:'r3',t:'Diaporama Soutenance 1 (5 min chrono)',d:'Diag. fonctionnel + archi + schématique + tests unitaires.',tags:['crit']},
+    {id:'r4',t:'Démo : asservissement position roues EN PREMIER',d:'Première chose démontrée.',tags:['crit']},
+    {id:'r5',t:'Slides backup pour questions jury',d:'Polaires, encodeur hall, schéma bloc PID, cinématique diff, magnéto.',tags:['warn']},
+    {id:'r6',t:'Tester projecteur + adaptateur HDMI la veille',d:'USB-C → HDMI. Fichier local ET cloud.',tags:['warn']},
+    {id:'r7',t:'Répétition complète chronométrée (5+4+6 min)',d:'Au moins 2 répétitions.',tags:['warn']},
+    {id:'r8',t:'[Bonus] One line drawing multi-équipes filmé',d:'Jusqu\'à +0.75 pt rapport.',tags:[]},
+  ]},
+];
+
+// ══════════════════════════════════════════════════════════
+// STATE
+// ══════════════════════════════════════════════════════════
+let PHASES = JSON.parse(JSON.stringify(DEFAULT_PHASES)); // mutable copy
+let ST = { names:{ L:'Leyan', Y:'Yann', O:'Olivia' }, done:{}, assigned:{}, customTasks:{}, deletedTasks:{} };
+let db = null, dbRef = null, isSaving = false;
+let currentFilter = 'all', modalTaskId = null;
+let editorPhaseId = null, editorTaskId = null;
+
+// ══════════════════════════════════════════════════════════
+// FIREBASE SETUP
+// ══════════════════════════════════════════════════════════
+function startApp() {
+  const url = document.getElementById('dbUrl').value.trim();
+  const key = document.getElementById('apiKey').value.trim();
+  const aid = document.getElementById('appId').value.trim();
+  const err = document.getElementById('setup-error');
+  if (!url.startsWith('https://') || (!url.includes('.firebasedatabase.app') && !url.includes('.firebaseio.com'))) {
+    err.style.display='block'; err.textContent='URL invalide (doit contenir .firebasedatabase.app)'; return;
+  }
+  if (!key.startsWith('AIza')) { err.style.display='block'; err.textContent='Clé API invalide (doit commencer par AIza)'; return; }
+  err.style.display='none';
+  document.getElementById('startBtn').disabled=true;
+  document.getElementById('startBtn').textContent='Connexion...';
+  localStorage.setItem('db_url',url); localStorage.setItem('api_key',key); localStorage.setItem('app_id',aid||'1:0:web:0');
+  initFirebase(url,key,aid||'1:0:web:0');
+}
+
+function initFirebase(dbUrl, apiKey, appId) {
+  try {
+    const app = firebase.initializeApp({ apiKey, databaseURL:dbUrl, appId, projectId:dbUrl.split('//')[1].split('-default')[0].split('.')[0] });
+    db = firebase.database(app);
+    dbRef = db.ref('drawbot/v2');
+    dbRef.once('value').then(snap => {
+      applyRemoteData(snap.val());
+      dbRef.on('value', snap => { if (!isSaving) { applyRemoteData(snap.val()); refreshAll(); } });
+      setSyncState('ok','Temps réel actif');
+      document.getElementById('setup-screen').style.display='none';
+      document.getElementById('app-screen').style.display='block';
+      initApp();
+    }).catch(e => {
+      const err=document.getElementById('setup-error');
+      err.style.display='block'; err.textContent='Erreur: '+e.message+' — Vérifiez l\'URL et le mode "test".';
+      document.getElementById('startBtn').disabled=false;
+      document.getElementById('startBtn').textContent='Lancer l\'application →';
+    });
+  } catch(e) {
+    const err=document.getElementById('setup-error');
+    err.style.display='block'; err.textContent='Erreur Firebase: '+e.message;
+    document.getElementById('startBtn').disabled=false;
+    document.getElementById('startBtn').textContent='Lancer l\'application →';
+  }
+}
+
+function applyRemoteData(data) {
+  if (!data) return;
+  ST = {
+    names: data.names || { L:'Leyan', Y:'Yann', O:'Olivia' },
+    done: data.done || {},
+    assigned: data.assigned || {},
+    customTasks: data.customTasks || {},
+    deletedTasks: data.deletedTasks || {},
+  };
+  rebuildPhases();
+}
+
+function saveToFirebase() {
+  if (!dbRef) return;
+  isSaving = true;
+  setSyncState('warn','Sauvegarde...');
+  dbRef.set(ST).then(() => {
+    isSaving = false;
+    setSyncState('ok','Synchronisé');
+    document.getElementById('lastSync').textContent = 'Sync: '+new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  }).catch(() => { isSaving=false; setSyncState('err','Erreur sync'); });
+}
+
+function setSyncState(type, msg) {
+  const dot=document.getElementById('syncDot'), txt=document.getElementById('syncText');
+  if (!dot) return;
+  dot.className='sync-dot'+(type==='ok'?'':type==='warn'?' warn':' err');
+  txt.textContent=msg;
+}
+
+window.addEventListener('load',()=>{
+  const u=localStorage.getItem('db_url'), k=localStorage.getItem('api_key'), a=localStorage.getItem('app_id');
+  if (u&&k) { document.getElementById('dbUrl').value=u; document.getElementById('apiKey').value=k; if(a) document.getElementById('appId').value=a; initFirebase(u,k,a||'1:0:web:0'); }
+});
+
+// ══════════════════════════════════════════════════════════
+// PHASE & TASK MANAGEMENT (with custom tasks + deletions)
+// ══════════════════════════════════════════════════════════
+function rebuildPhases() {
+  PHASES = JSON.parse(JSON.stringify(DEFAULT_PHASES));
+  // Apply deletions
+  PHASES.forEach(p => { p.tasks = p.tasks.filter(t => !ST.deletedTasks[t.id]); });
+  // Apply edits to existing tasks
+  Object.keys(ST.customTasks||{}).forEach(tid => {
+    const ct = ST.customTasks[tid];
+    if (ct._isNew) {
+      // Add to specified phase
+      const phase = PHASES.find(p => p.id === ct._phaseId);
+      if (phase && !phase.tasks.find(t => t.id === tid)) {
+        phase.tasks.push({ id:tid, t:ct.t, d:ct.d||'', tags:ct.tags||[] });
+      }
+    } else {
+      // Edit existing
+      PHASES.forEach(p => { const task = p.tasks.find(t => t.id === tid); if (task) { task.t=ct.t; task.d=ct.d||''; task.tags=ct.tags||[]; }});
+    }
+  });
+}
+
+function allTasks() {
+  const r=[];
+  PHASES.forEach(p=>p.tasks.forEach(t=>r.push({...t, phaseId:p.id, phaseColor:p.color})));
+  return r;
+}
+
+function getAssigned(tid) { return ST.assigned[tid]||null; }
+function getMemberColor(m) { return {L:'var(--leyan)',Y:'var(--yann)',O:'var(--olivia)',ALL:'var(--all)'}[m]||'var(--dim)'; }
+function getMemberLabel(m) { if(m==='ALL') return 'Tous'; return ST.names[m]||m; }
+
+function getStats() {
+  const tasks=allTasks(), total=tasks.length;
+  const done=tasks.filter(t=>ST.done[t.id]).length;
+  const critRemain=tasks.filter(t=>t.tags.includes('crit')&&!ST.done[t.id]).length;
+  const byMember={};
+  ['L','Y','O'].forEach(m=>{
+    const mine=tasks.filter(t=>{const a=getAssigned(t.id);return a===m||a==='ALL'||a===null;});
+    byMember[m]={total:mine.length,done:mine.filter(t=>ST.done[t.id]).length};
+  });
+  return {total,done,critRemain,byMember};
+}
+
+// ══════════════════════════════════════════════════════════
+// APP INIT
+// ══════════════════════════════════════════════════════════
+function initApp() { populatePhaseSelect(); refreshAll(); renderGantt(); renderCalendar(); }
+
+function refreshAll() { rebuildPhases(); updateStats(); renderTaskList(); renderTeam(); updateFilterLabels(); }
+
+function updateFilterLabels() {
+  ['L','Y','O'].forEach(m=>{ const b=document.getElementById('fbtn-'+m); if(b) b.textContent=ST.names[m]; });
+  ['L','Y','O'].forEach(m=>{ const el=document.getElementById('mopt-'+m); if(el) el.textContent=ST.names[m]; });
+}
+
+// ══════════════════════════════════════════════════════════
+// VIEWS
+// ══════════════════════════════════════════════════════════
+const VIEW_TITLES={dashboard:"Vue d'ensemble",tasks:'Tâches',gantt:'Diagramme de Gantt',calendar:'Calendrier',team:'Équipe'};
+function showView(v) {
+  document.querySelectorAll('.view').forEach(el=>el.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(el=>el.classList.remove('active'));
+  document.getElementById('view-'+v).classList.add('active');
+  const labels={dashboard:'Vue',tasks:'Tâches',gantt:'Gantt',calendar:'Calendrier',team:'Équipe'};
+  document.querySelectorAll('.nav-item').forEach(el=>{if(el.textContent.includes(labels[v]))el.classList.add('active');});
+  document.getElementById('topbarTitle').textContent=VIEW_TITLES[v];
+}
+
+// ══════════════════════════════════════════════════════════
+// STATS
+// ══════════════════════════════════════════════════════════
+function updateStats() {
+  const {total,done,critRemain,byMember}=getStats();
+  const pct=total?Math.round(done/total*100):0;
+  document.getElementById('s-total').textContent=total;
+  document.getElementById('s-done').textContent=done;
+  document.getElementById('s-crit').textContent=critRemain;
+  document.getElementById('s-days').textContent=DAYS_LEFT;
+  document.getElementById('main-pbar').style.width=pct+'%';
+  document.getElementById('daysBadge').textContent=DAYS_LEFT+' jours restants';
+  ['L','Y','O'].forEach(m=>{
+    const s=byMember[m], mp=s.total?Math.round(s.done/s.total*100):0;
+    document.getElementById('dash-name-'+m).textContent=ST.names[m];
+    document.getElementById('dash-pct-'+m).textContent=mp+'%';
+    document.getElementById('dash-done-'+m).textContent=s.done+' / '+s.total+' tâches';
+    document.getElementById('dash-pbar-'+m).style.width=mp+'%';
+  });
+  const critEl=document.getElementById('crit-list');
+  const critTasks=allTasks().filter(t=>t.tags.includes('crit')&&!ST.done[t.id]);
+  critEl.innerHTML=critTasks.length
+    ? critTasks.slice(0,8).map(t=>`<div class="crit-item"><div class="crit-item-title">${esc(t.t)}</div><span class="crit-badge">critique</span></div>`).join('')
+    : '<div style="font-size:12px;color:var(--osc);padding:10px 0;">Aucune tâche critique en retard !</div>';
+}
+
+// ══════════════════════════════════════════════════════════
+// FILTER
+// ══════════════════════════════════════════════════════════
+function setFilter(f,btn) {
+  currentFilter=f;
+  document.querySelectorAll('.filter-btn').forEach(b=>b.classList.remove('active'));
+  if(btn) btn.classList.add('active');
+  renderTaskList();
+}
+function taskMatchesFilter(task) {
+  if(currentFilter==='all') return true;
+  if(currentFilter==='osc') return task.tags.includes('osc');
+  if(currentFilter==='crit') return task.tags.includes('crit');
+  if(currentFilter==='undone') return !ST.done[task.id];
+  if(['L','Y','O'].includes(currentFilter)){const a=getAssigned(task.id);return a===currentFilter||a==='ALL'||a===null;}
+  if(currentFilter==='ALL'){const a=getAssigned(task.id);return a===null||a==='ALL';}
+  return true;
+}
+
+// ══════════════════════════════════════════════════════════
+// TASK LIST RENDER
+// ══════════════════════════════════════════════════════════
+function renderTaskList() {
+  const container=document.getElementById('task-list');
+  container.innerHTML='';
+  PHASES.forEach(phase=>{
+    const matching=phase.tasks.filter(t=>taskMatchesFilter(t));
+    if(!matching.length&&currentFilter!=='all') return;
+    const doneCount=matching.filter(t=>ST.done[t.id]).length;
+    const phDiv=document.createElement('div'); phDiv.className='phase-block';
+    const hdr=document.createElement('div'); hdr.className='phase-header open';
+    hdr.innerHTML=`<div class="phase-dot" style="background:${phase.color}"></div><div class="phase-name">${esc(phase.label)}</div><div class="phase-dates">${esc(phase.dates)}</div><div class="phase-progress">${doneCount}/${matching.length}</div><div class="phase-chevron">▶</div>`;
+    const taskContainer=document.createElement('div'); taskContainer.className='phase-tasks';
+    matching.forEach(task=>taskContainer.appendChild(buildTaskRow(task,phase.color)));
+    // Add task button per phase
+    const addBtn=document.createElement('button'); addBtn.className='phase-add-btn';
+    addBtn.innerHTML='+ Ajouter une tâche dans cette phase';
+    addBtn.onclick=()=>openTaskEditor(phase.id,null);
+    taskContainer.appendChild(addBtn);
+    hdr.addEventListener('click',()=>{
+      const open=taskContainer.style.display!=='none';
+      taskContainer.style.display=open?'none':'block';
+      hdr.classList.toggle('open',!open);
+    });
+    phDiv.appendChild(hdr); phDiv.appendChild(taskContainer);
+    container.appendChild(phDiv);
+  });
+}
+
+function buildTaskRow(task, phaseColor) {
+  const isDone=!!ST.done[task.id], assigned=getAssigned(task.id);
+  const row=document.createElement('div'); row.className='task-row';
+  const leftColor=assigned?getMemberColor(assigned):phaseColor;
+  row.style.borderLeftColor=leftColor+'80';
+  const tagHtml=task.tags.map(x=>{
+    const map={crit:'tag-crit',warn:'tag-warn',osc:'tag-osc',s1:'tag-s1',s2:'tag-s2',s3:'tag-s3'};
+    const lbl={crit:'⚡ critique',warn:'⚠ attention',osc:'🔬 oscillo',s1:'séq.1',s2:'séq.2',s3:'séq.3'};
+    return `<span class="tag ${map[x]||''}">${lbl[x]||x}</span>`;
+  }).join('');
+  const pillClass=assigned==='ALL'?'ALL':(assigned||'');
+  const pillLabel=assigned===null?'Tous':(assigned==='ALL'?'Tous':getMemberLabel(assigned));
+  row.innerHTML=`
+    <div class="task-check ${isDone?'done':''}"></div>
+    <div class="task-body">
+      <div class="task-title ${isDone?'done':''}">${esc(task.t)}</div>
+      ${task.d?`<div class="task-detail">${esc(task.d)}</div>`:''}
+      <div class="task-meta">
+        ${tagHtml}
+        <div class="assign-btn"><button class="assign-pill ${pillClass}">${esc(pillLabel)}</button></div>
+      </div>
+    </div>
+    <div class="task-actions">
+      <button class="task-action-btn" title="Modifier" onclick="openTaskEditor('${task.phaseId||''}','${task.id}')">✎</button>
+      <button class="task-action-btn del" title="Supprimer" onclick="confirmDelete('${task.id}')">✕</button>
+    </div>`;
+  row.querySelector('.task-check').addEventListener('click',e=>{
+    e.stopPropagation(); ST.done[task.id]=!ST.done[task.id];
+    saveToFirebase(); updateStats(); renderTaskList();
+  });
+  row.querySelector('.assign-pill').addEventListener('click',e=>{ e.stopPropagation(); openAssignModal(task.id); });
+  return row;
+}
+
+// ══════════════════════════════════════════════════════════
+// TASK EDITOR
+// ══════════════════════════════════════════════════════════
+function populatePhaseSelect() {
+  const sel=document.getElementById('ed-phase');
+  sel.innerHTML=DEFAULT_PHASES.map(p=>`<option value="${p.id}">${p.label}</option>`).join('');
+}
+
+function openTaskEditor(phaseId, taskId) {
+  editorPhaseId = phaseId;
+  editorTaskId = taskId;
+  const isEdit = !!taskId;
+  document.getElementById('editor-title').textContent = isEdit ? 'Modifier la tâche' : 'Nouvelle tâche';
+  document.getElementById('ed-delete-btn').style.display = isEdit ? 'block' : 'none';
+
+  // Reset fields
+  document.getElementById('ed-title').value = '';
+  document.getElementById('ed-detail').value = '';
+  document.querySelectorAll('.tag-checkbox').forEach(cb=>cb.checked=false);
+
+  if (phaseId) document.getElementById('ed-phase').value = phaseId;
+
+  if (isEdit) {
+    const task = allTasks().find(t=>t.id===taskId);
+    if (task) {
+      document.getElementById('ed-title').value = task.t;
+      document.getElementById('ed-detail').value = task.d||'';
+      if (task.phaseId) document.getElementById('ed-phase').value = task.phaseId;
+      (task.tags||[]).forEach(tag=>{ const cb=document.getElementById('tag-'+tag); if(cb) cb.checked=true; });
+    }
+  }
+  document.getElementById('editorModal').classList.add('open');
+  setTimeout(()=>document.getElementById('ed-title').focus(),100);
+}
+
+function saveTask() {
+  const title = document.getElementById('ed-title').value.trim();
+  if (!title) { document.getElementById('ed-title').style.borderColor='var(--crit)'; return; }
+  document.getElementById('ed-title').style.borderColor='';
+  const detail = document.getElementById('ed-detail').value.trim();
+  const phaseId = document.getElementById('ed-phase').value;
+  const tags = ['crit','warn','osc','s1','s2','s3'].filter(tag=>document.getElementById('tag-'+tag).checked);
+
+  if (editorTaskId) {
+    // Edit existing
+    ST.customTasks[editorTaskId] = { t:title, d:detail, tags, _phaseId:phaseId };
+  } else {
+    // New task
+    const newId = 'custom_' + Date.now();
+    ST.customTasks[newId] = { t:title, d:detail, tags, _phaseId:phaseId, _isNew:true };
+  }
+  saveToFirebase();
+  rebuildPhases();
+  refreshAll();
+  closeModal('editorModal');
+}
+
+function confirmDelete(taskId) {
+  if (confirm('Supprimer cette tâche ? Cette action est synchronisée pour toute l\'équipe.')) {
+    ST.deletedTasks[taskId] = true;
+    delete ST.done[taskId];
+    delete ST.assigned[taskId];
+    delete ST.customTasks[taskId];
+    saveToFirebase();
+    rebuildPhases();
+    refreshAll();
+  }
+}
+
+function deleteTask() {
+  if (editorTaskId) {
+    closeModal('editorModal');
+    confirmDelete(editorTaskId);
+  }
+}
+
+// ══════════════════════════════════════════════════════════
+// ASSIGN MODAL
+// ══════════════════════════════════════════════════════════
+function openAssignModal(taskId) {
+  modalTaskId=taskId;
+  const task=allTasks().find(t=>t.id===taskId);
+  document.getElementById('modal-task-title').textContent=task?task.t:'';
+  const cur=getAssigned(taskId);
+  ['L','Y','O'].forEach(m=>{ const btn=document.getElementById('mopt-'+m); btn.textContent=ST.names[m]; btn.classList.toggle('selected',cur===m); });
+  document.querySelector('.modal-opt.opt-ALL').classList.toggle('selected',cur===null||cur==='ALL');
+  document.getElementById('assignModal').classList.add('open');
+}
+function assignTask(member) {
+  if(!modalTaskId) return;
+  ST.assigned[modalTaskId]=member==='ALL'?null:member;
+  saveToFirebase(); updateStats(); renderTaskList(); closeModal('assignModal');
+}
+function closeModal(id) {
+  document.getElementById(id).classList.remove('open');
+  if(id==='assignModal') modalTaskId=null;
+  if(id==='editorModal') { editorPhaseId=null; editorTaskId=null; }
+}
+document.getElementById('assignModal').addEventListener('click',e=>{ if(e.target===document.getElementById('assignModal')) closeModal('assignModal'); });
+document.getElementById('editorModal').addEventListener('click',e=>{ if(e.target===document.getElementById('editorModal')) closeModal('editorModal'); });
+
+// ══════════════════════════════════════════════════════════
+// TEAM
+// ══════════════════════════════════════════════════════════
+function renderTeam() {
+  const seqs={L:"Séquence 1 — L'escalier",Y:'Séquence 2 — Le cercle',O:'Séquence 3 — Rose des vents'};
+  const colors={L:{bar:'var(--leyan)',text:'var(--leyan-t)',border:'rgba(108,99,255,.3)'},Y:{bar:'var(--yann)',text:'var(--yann-t)',border:'rgba(0,201,167,.3)'},O:{bar:'var(--olivia)',text:'var(--olivia-t)',border:'rgba(249,112,104,.3)'}};
+  const {byMember}=getStats();
+  document.getElementById('team-view').innerHTML=['L','Y','O'].map(m=>{
+    const c=colors[m],s=byMember[m],pct=s.total?Math.round(s.done/s.total*100):0;
+    return `<div class="team-card" style="border-color:${c.border};">
+      <div class="team-card-top" style="background:${c.bar};"></div>
+      <div style="font-size:10px;color:${c.text};font-family:'DM Mono',monospace;margin-bottom:8px;margin-top:4px;">${m==='L'?'MEMBRE A':m==='Y'?'MEMBRE B':'MEMBRE C'}</div>
+      <input class="team-name-input" value="${esc(ST.names[m])}" onchange="updateName('${m}',this.value)" style="color:${c.text};" />
+      <div class="team-seq-label">${seqs[m]}</div>
+      <div class="team-big-pct" style="color:${c.text};">${pct}%</div>
+      <div class="team-done-label">${s.done} / ${s.total} tâches complétées</div>
+      <div class="team-pbar"><div class="team-pbar-fill" style="background:${c.bar};width:${pct}%;"></div></div>
+    </div>`;
+  }).join('');
+}
+function updateName(m,val) { ST.names[m]=val.trim()||m; saveToFirebase(); updateStats(); renderTeam(); updateFilterLabels(); }
+
+// ══════════════════════════════════════════════════════════
+// GANTT
+// ══════════════════════════════════════════════════════════
+function renderGantt() {
+  const total=23;
+  let html=`<table class="gantt-table"><thead><tr><th style="min-width:160px;padding:4px 8px 4px 0;"></th>`;
+  for(let i=0;i<total;i++){
+    const d=new Date('2026-03-29'); d.setDate(d.getDate()+i);
+    const isT=i===0,isS=i===22;
+    html+=`<th class="gantt-head ${isT?'today':''} ${isS?'deadline':''}">${d.getDate()}/${d.getMonth()+1}</th>`;
+  }
+  html+=`</tr></thead><tbody>`;
+  PHASES.forEach(p=>{
+    html+=`<tr><td class="gantt-label"><span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:${p.color};margin-right:5px;vertical-align:middle;"></span>${esc(p.label)}</td>`;
+    for(let i=0;i<total;i++){
+      const isT=i===0,isS=i===22,inBar=i>=p.ganttStart&&i<p.ganttStart+p.ganttDur;
+      const isF=i===p.ganttStart,isL=i===p.ganttStart+p.ganttDur-1;
+      html+=`<td class="gantt-cell" style="border-right:${isT||isS?'2px solid rgba(255,71,87,.6)':'1px solid rgba(255,255,255,0.05)'};min-width:22px;">`;
+      if(inBar){const br=`${isF?'4px':'0'} ${isL?'4px':'0'} ${isL?'4px':'0'} ${isF?'4px':'0'}`;html+=`<div class="gantt-bar" style="background:${p.color};border-radius:${br};width:100%;"></div>`;}
+      html+=`</td>`;
+    }
+    html+=`</tr>`;
+  });
+  html+=`</tbody></table>`;
+  document.getElementById('gantt-container').innerHTML=html;
+}
+
+// ══════════════════════════════════════════════════════════
+// CALENDAR
+// ══════════════════════════════════════════════════════════
+function renderCalendar() {
+  const events={'2026-03-29':[{l:'Début projet',c:'#6c63ff'}],'2026-03-31':[{l:'Fin assemblage',c:'#378ADD'}],'2026-04-01':[{l:'Début séquences',c:'#00c9a7'}],'2026-04-05':[{l:'KiCAD schématique',c:'#ffa502'}],'2026-04-07':[{l:'Tests PID oscillo',c:'#6c63ff'}],'2026-04-12':[{l:'Fin développement',c:'#00c9a7'}],'2026-04-14':[{l:'Rédaction rapport',c:'#ff4757'}],'2026-04-17':[{l:'Dépôt code BC',c:'#ff4757'}],'2026-04-19':[{l:'Répétition générale',c:'#f97068'}],'2026-04-20':[{l:'SOUTENANCE 1',c:'#ff4757'}]};
+  const days=['Lun','Mar','Mer','Jeu','Ven','Sam','Dim'];
+  document.getElementById('cal-header').innerHTML=days.map(d=>`<div class="cal-day-name">${d}</div>`).join('');
+  const start=new Date('2026-03-23'); let cells='';
+  for(let i=0;i<35;i++){
+    const d=new Date(start); d.setDate(start.getDate()+i);
+    const key=d.toISOString().slice(0,10);
+    const isT=key==='2026-03-29',isP=d<new Date('2026-03-29'),isDL=key==='2026-04-20',other=d.getMonth()!==2&&d.getMonth()!==3;
+    let cls='cal-cell'+(other?' other-month':'')+(isT?' today':'')+(isP&&!isT?' past':'')+(isDL?' deadline-day':'');
+    cells+=`<div class="${cls}"><div class="cal-num">${d.getDate()}</div>`;
+    (events[key]||[]).forEach(ev=>{cells+=`<div class="cal-event" style="background:${ev.c}">${ev.l}</div>`;});
+    cells+=`</div>`;
+  }
+  document.getElementById('cal-grid').innerHTML=cells;
+}
+
+// ══════════════════════════════════════════════════════════
+// UTILS
+// ══════════════════════════════════════════════════════════
+function esc(s) {
+  if (!s) return '';
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+</script>
+</body>
+</html>
